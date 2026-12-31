@@ -1004,3 +1004,9 @@ pre code {
   margin: 0 0.2em 0.25em -1.6em;
   vertical-align: middle;
 }
+
+
+/* MathJax outlines its glyphs, which looks bold in PDFs */
+mjx-container path[data-c] {
+  stroke: none;
+}

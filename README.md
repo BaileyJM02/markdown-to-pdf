@@ -9,6 +9,7 @@ Creates PDF and HTML files from Markdown using the GitHub (or custom) theme.
 - Tables
 - Images (see docs)
 - Internal and external links
+- LaTeX math, using the [GitHub syntax](https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/writing-mathematical-expressions): $`\Sigma^*`$
 
 ## GitHub Action Inputs
 

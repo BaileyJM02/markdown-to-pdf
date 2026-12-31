@@ -13,6 +13,7 @@ const markdownIt = require('markdown-it');
 const markdownItAnchor = require('markdown-it-anchor');
 const markdownItTOC = require('markdown-it-toc-done-right');
 const markdownItEmoji = require('markdown-it-emoji');
+const markdownItMathjax = require('markdown-it-mathjax3');
 
 function nullCoalescing(value, fallback) {
 	return value !== undefined && value !== null ? value : fallback;
@@ -57,8 +58,57 @@ function GetMarkdownIt() {
 		slugify: slugify,
 	});
 	md.use(markdownItEmoji);
+	md.use(GitHubMath);
 	
 	return md;
+}
+
+// Display math on its own line(s), it can't contain blank lines so that an unclosed $$ stays plain text
+const MATH_BLOCK = /\$\$((?:(?!\n\s*[>\n])[^$])+)\$\$[ \t]*$/my;
+
+// $$...$$, $`...`$ and $...$, the last is strict so that prices and shell variables stay plain text
+const MATH_INLINE = [
+	['math_block', /\$\$((?:\\[^]|[^$`\\])+)\$\$/y],
+	['math_inline', /\$`([^`]+)`\$/y],
+	['math_inline', /(?<![\w$])\$(?!\s)((?:\\[^]|[^$`\\])+)(?<!\s)\$(?![\w$])/y],
+];
+
+function matchAt(regex, string, position) {
+	regex.lastIndex = position;
+	return regex.exec(string);
+}
+
+function mathBlock(state, start, end, silent) {
+	let match = matchAt(MATH_BLOCK, state.src, state.bMarks[start] + state.tShift[start]);
+	if(!match) return false;
+	if(silent) return true;
+	
+	state.push('math_block', 'math', 0).content = match[1];
+	state.line = start + match[0].split('\n').length;
+	return true;
+}
+
+function mathInline(state, silent) {
+	for(const [type, regex] of MATH_INLINE) {
+		let match = matchAt(regex, state.src, state.pos);
+		if(!match) continue;
+		
+		if(!silent) state.push(type, 'math', 0).content = match[1];
+		state.pos += match[0].length;
+		return true;
+	}
+	return false;
+}
+
+// GitHubMath renders LaTeX to SVG with MathJax, replacing the plugin's parsing to match GitHub's syntax
+function GitHubMath(md) {
+	md.use(markdownItMathjax);
+	md.block.ruler.at('math_block', mathBlock, {alt: ['paragraph', 'reference', 'blockquote', 'list']});
+	md.inline.ruler.at('math_inline', mathInline);
+	
+	const {fence, math_block} = md.renderer.rules;
+	md.renderer.rules.fence = (tokens, idx, ...args) =>
+		(tokens[idx].info.trim() === 'math' ? math_block : fence)(tokens, idx, ...args);
 }
 
 // encodeImage is a helper function to fetch a URL and return the image as a base64 string
